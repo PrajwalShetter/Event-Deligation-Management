@@ -4,10 +4,12 @@ import com.xworkz.eventDeligation.dto.*;
 import com.xworkz.eventDeligation.service.AdminLoginService;
 import com.xworkz.eventDeligation.service.AdminService;
 import com.xworkz.eventDeligation.service.CompanyService;
+import com.xworkz.eventDeligation.service.DelegateService;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -17,13 +19,16 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 import java.io.*;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/")
@@ -37,6 +42,8 @@ public class AdminController {
     File profilePicDirectory;
     @Autowired
     CompanyService companyService;
+    @Autowired
+    DelegateService delegateService;
 
     @GetMapping("admin/logout")
     public String adminLogout(HttpSession session) {
@@ -469,6 +476,54 @@ public class AdminController {
         }
     }
 
+    @GetMapping("admin/delegates")
+    public String showAdminDelegates(HttpSession session) {
+
+        if (session.getAttribute("loggedInEmail") == null) {
+            return "redirect:/loginPage";
+        }
+
+        return "admin/delegateManagement";
+    }
+
+    @GetMapping("admin/getCompaniesForDelegates")
+    @ResponseBody
+    public List<CompanyResponseDto> getCompaniesForDelegates(
+            HttpSession session) {
+
+        if (session.getAttribute("loggedInEmail") == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Please login again");
+        }
+
+        return companyService.findAllCompanies();
+    }
+
+    @GetMapping("admin/getDelegatesByCompany")
+    @ResponseBody
+    public Map<String, Object> getDelegatesByCompany(
+            @RequestParam Integer companyId,
+            @RequestParam(defaultValue = "0") int page,
+            HttpSession session) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        if (session.getAttribute("loggedInEmail") == null) {
+            response.put("success", false);
+            response.put("message", "Please login again");
+            return response;
+        }
+
+        int size = 12;
+
+        Map<String, Object> paginationData =
+                delegateService.getDelegatesByCompanyId(companyId, page, size);
+
+        response.put("success", true);
+        response.putAll(paginationData);
+
+        return response;
+    }
 
 
 }
