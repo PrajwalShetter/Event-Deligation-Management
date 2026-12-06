@@ -68,9 +68,9 @@
 
                 <li class="nav-item">
                     <a class="nav-link"
-                       href="${pageContext.request.contextPath}/admin/emails">
+                       href="${pageContext.request.contextPath}/admin/delegates">
                         <i class="bi bi-envelope me-1"></i>
-                        Email Activity
+                        Delegates
                     </a>
                 </li>
 
