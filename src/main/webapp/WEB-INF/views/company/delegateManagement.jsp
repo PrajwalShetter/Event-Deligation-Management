@@ -101,6 +101,7 @@
                                 <th>Contact Number</th>
                                 <th>Designation</th>
                                 <th>Employment ID</th>
+                                <th>Status</th>
                                 <th class="text-end pe-4">Actions</th>
                             </tr>
                         </thead>
@@ -265,6 +266,9 @@
 
                         <dt class="col-sm-4 text-secondary small text-uppercase">Employment ID</dt>
                         <dd class="col-sm-8 font-monospace" id="viewEmpId">-</dd>
+
+                        <dt class="col-sm-4 text-secondary small text-uppercase">Status</dt>
+                        <dd class="col-sm-8" id="viewStatus">-</dd>
                     </dl>
                 </div>
                 <div class="modal-footer bg-light border-top px-4 py-2">
@@ -300,7 +304,8 @@
             ADD_DELEGATE:  CONTEXT_PATH + "/company/addDelegate",
             UPLOAD_EXCEL:  CONTEXT_PATH + "/company/uploadDelegatesExcel",
             CHECK_EMAIL:   CONTEXT_PATH + "/company/checkDelegateEmail",
-            CHECK_CONTACT: CONTEXT_PATH + "/company/checkDelegateContact"
+            CHECK_CONTACT: CONTEXT_PATH + "/company/checkDelegateContact",
+            CHANGE_STATUS: CONTEXT_PATH + "/company/changeDelegateStatus"
         };
 
         let delegatesCache = [];
@@ -608,6 +613,12 @@
                     const designation = escapeHtml(delegate.designation || "");
                     const empId = escapeHtml(delegate.employmentId || "");
 
+                    const currentStatus = (delegate.status || "ACTIVE").toUpperCase();
+                    const isActive = currentStatus === "ACTIVE";
+                    const statusBadge = isActive
+                        ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Active</span>`
+                        : `<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Inactive</span>`;
+
                     return `
                         <tr>
                             <td class="ps-4 fw-semibold text-secondary">\${serialNo}</td>
@@ -616,16 +627,19 @@
                             <td>\${contact}</td>
                             <td><span class="badge bg-light text-dark border fw-normal px-2 py-1">\${designation}</span></td>
                             <td class="font-monospace small">\${empId}</td>
+                            <td>\${statusBadge}</td>
                             <td class="text-end pe-4">
                                 <div class="btn-group btn-group-sm" role="group" aria-label="Delegate actions">
                                     <button type="button" class="btn btn-outline-primary" title="View" onclick="viewDelegate(\${index})">
                                         <i class="bi bi-eye"></i> View
                                     </button>
-                                    <button type="button" class="btn btn-outline-secondary" title="Edit" onclick="editDelegate(\${index})">
-                                        <i class="bi bi-pencil"></i> Edit
+                                    <button type="button" class="btn btn-outline-success" title="Mark Active"
+                                            onclick="changeDelegateStatus(\${index}, 'ACTIVE')" \${isActive ? "disabled" : ""}>
+                                        <i class="bi bi-check-circle"></i> Active
                                     </button>
-                                    <button type="button" class="btn btn-outline-danger" title="Delete" onclick="deleteDelegate(\${index})">
-                                        <i class="bi bi-trash"></i> Delete
+                                    <button type="button" class="btn btn-outline-danger" title="Mark Inactive"
+                                            onclick="changeDelegateStatus(\${index}, 'INACTIVE')" \${!isActive ? "disabled" : ""}>
+                                        <i class="bi bi-slash-circle"></i> Inactive
                                     </button>
                                 </div>
                             </td>
@@ -844,7 +858,7 @@
         });
 
         // ==========================================
-        // 8. Row Action Handlers (View / Edit / Delete)
+        // 8. Row Action Handlers (View / Status Toggle)
         // ==========================================
         function viewDelegate(index) {
             const d = delegatesCache[index];
@@ -855,21 +869,64 @@
             document.getElementById("viewContact").textContent = d.contactNumber || "-";
             document.getElementById("viewDesignation").textContent = d.designation || "-";
             document.getElementById("viewEmpId").textContent = d.employmentId || "-";
+            document.getElementById("viewStatus").textContent = (d.status || "ACTIVE").toUpperCase();
 
             bootstrap.Modal.getOrCreateInstance(document.getElementById("viewDelegateModal")).show();
         }
 
-        function editDelegate(index) {
+        async function changeDelegateStatus(index, newStatus) {
             const d = delegatesCache[index];
             if (!d) return;
-            showToast("Edit action triggered for " + (d.name || d.delegateName || "delegate") + ".", true);
-        }
 
-        function deleteDelegate(index) {
-            const d = delegatesCache[index];
-            if (!d) return;
-            if (confirm("Are you sure you want to remove " + (d.name || d.delegateName || "this delegate") + "?")) {
-                showToast("Delete endpoint not yet wired for " + (d.name || d.delegateName || "delegate") + ".", false);
+            const delegateId = d.id ?? d.delegateId;
+            if (!delegateId) {
+                showToast("Delegate ID is missing in response DTO.", false);
+                return;
+            }
+
+            const delegateName = d.name || d.delegateName || "this delegate";
+            if (!confirm(`Set \${delegateName} as \${newStatus}?`)) {
+                return;
+            }
+
+            const formParams = new URLSearchParams();
+            formParams.append("delegateId", delegateId);
+            formParams.append("status", newStatus);
+
+            try {
+                const response = await fetch(API_ENDPOINTS.CHANGE_STATUS, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "Accept": "application/json"
+                    },
+                    body: formParams.toString()
+                });
+
+                if (!response.ok) {
+                    const errMsg = await extractErrorMessage(response, "Failed to update delegate status.");
+                    throw new Error(errMsg);
+                }
+
+                const result = await response.json();
+
+                if (result.success === false) {
+                    if (result.message && result.message.toLowerCase().includes("login")) {
+                        showBannerAlert(result.message, "danger");
+                        setTimeout(() => {
+                            window.location.href = CONTEXT_PATH + "/company/login";
+                        }, 1500);
+                        return;
+                    }
+                    throw new Error(result.message || "Failed to update delegate status.");
+                }
+
+                showToast(result.message || "Delegate status updated successfully", true);
+                await fetchDelegates(currentPage);
+
+            } catch (error) {
+                showToast(error.message, false);
+                showBannerAlert(error.message, "danger");
             }
         }
 
