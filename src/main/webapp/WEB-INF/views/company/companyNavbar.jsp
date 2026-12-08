@@ -32,6 +32,12 @@
                                     </a>
                                 </li>
 
+                <li class="nav-item">
+                    <a class="nav-link" href="${pageContext.request.contextPath}/company/getEvents">
+                        <i class="bi bi-calendar-event me-1"></i> Events & Meetings
+                    </a>
+                </li>
+
 
                 <!-- Display Logged-in Company Info / Logout -->
                 <li class="nav-item dropdown">
