@@ -33,7 +33,7 @@
                                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="${pageContext.request.contextPath}/company/getEvents">
+                    <a class="nav-link" href="${pageContext.request.contextPath}/company/events">
                         <i class="bi bi-calendar-event me-1"></i> Events & Meetings
                     </a>
                 </li>
