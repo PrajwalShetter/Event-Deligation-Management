@@ -28,4 +28,5 @@ public interface CompanyService {
     CompanyPaginationDto getCompaniesByPagination(int page, int size);
     CompanyPaginationDto getFilteredCompaniesByPagination(String search, String status, int page, int size);
     boolean sendCompanyLoginOtp(String email);
+    boolean verifyCompanyLoginOtp(String email, String enteredOtp);
 }
