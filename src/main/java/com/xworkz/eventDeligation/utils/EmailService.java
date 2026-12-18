@@ -1,5 +1,6 @@
 package com.xworkz.eventDeligation.utils;
 
+import com.xworkz.eventDeligation.dto.EventDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -166,6 +167,60 @@ public class EmailService {
         );
 
         javaMailSender.send(message);
+    }
+
+
+    public void sendEventInvitationEmail(
+            String delegateName,
+            String delegateEmail,
+            String companyName,
+            EventDto event,
+            String attendLink,
+            String notAttendLink) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setTo(delegateEmail);
+        message.setSubject(
+                ("MEETING".equals(event.getType()) ? "Meeting Invitation: " : "Event Invitation: ")
+                        + event.getEventName()
+        );
+
+        message.setText(
+                "Dear " + delegateName + ",\n\n" +
+                        "You are invited to attend the following "
+                        + ("MEETING".equals(event.getType()) ? "meeting" : "event") + ".\n\n" +
+
+                        "Details:\n" +
+                        "----------------------------------\n" +
+                        "Name        : " + event.getEventName() + "\n" +
+                        "Description : " + event.getDescription() + "\n" +
+                        "Date        : " + event.getEventDate() + "\n" +
+                        "Start Time  : " + event.getStartTime() + "\n" +
+                        "End Time    : " + event.getEndTime() + "\n" +
+                        "Venue       : " + event.getVenue() + "\n" +
+                        "----------------------------------\n\n" +
+
+                        "Please confirm your availability using one of the links below.\n\n" +
+                        "ATTEND:\n" + attendLink + "\n\n" +
+                        "NOT ATTEND:\n" + notAttendLink + "\n\n" +
+
+                        "We look forward to your participation.\n\n" +
+                        "Regards,\n" +
+                        companyName + "\n" +
+                        "Event Delegation Management Team"
+        );
+
+        javaMailSender.send(message);
+    }
+
+    public String getResponseLink(String token, String response) {
+
+        return appBaseUrl
+                + "/delegate/eventResponse?token="
+                + token
+                + "&response="
+                + response;
     }
 
 }
