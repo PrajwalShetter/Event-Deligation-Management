@@ -34,4 +34,6 @@ public class DelegateDto {
 
     @NotBlank(message = "Employment ID is required")
     private String employmentId;
+
+    private String status;
 }
