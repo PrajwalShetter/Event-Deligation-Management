@@ -101,8 +101,21 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CompanyResponseDto findByEmail(String email) {
-        return null;
+
+        if (email == null || email.trim().isEmpty()) {
+            return null;
+        }
+
+        CompanyEntity companyEntity =
+                companyRepository.findByEmail(email.trim().toLowerCase());
+
+        if (companyEntity == null) {
+            return null;
+        }
+
+        return companyMapper.toResponseDto(companyEntity);
     }
 
     @Override
@@ -116,8 +129,20 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CompanyResponseDto findById(Integer id) {
-        return null;
+
+        if (id == null) {
+            return null;
+        }
+
+        CompanyEntity companyEntity = companyRepository.findById(id);
+
+        if (companyEntity == null) {
+            return null;
+        }
+
+        return companyMapper.toResponseDto(companyEntity);
     }
 
     @Override
@@ -422,8 +447,7 @@ public class CompanyServiceImpl implements CompanyService {
         int totalPages = (int) Math.ceil((double) totalRecords / size);
 
         // Step 4: Fetch companies for the requested page
-        List<CompanyEntity> companyEntities =
-                companyRepository.findCompaniesByPagination(page, size);
+        List<CompanyEntity> companyEntities = companyRepository.findCompaniesByPagination(page, size);
 
         // Step 5: Convert Entity list into Response DTO list
         List<CompanyResponseDto> companies = companyEntities.stream()
@@ -431,13 +455,7 @@ public class CompanyServiceImpl implements CompanyService {
                 .collect(Collectors.toList());
 
         // Step 6: Prepare pagination response
-        return new CompanyPaginationDto(
-                companies,
-                page,
-                totalPages,
-                totalRecords,
-                size
-        );
+        return new CompanyPaginationDto(companies, page, totalPages, totalRecords, size);
     }
 
     @Override
@@ -503,13 +521,70 @@ public class CompanyServiceImpl implements CompanyService {
             throw new IllegalArgumentException("Your Company Registration is not approved yet ");
         }
 
-        String otp = (generateOtp());
+        String otp = generateOtp();
         companyEntity.setOtp(passwordEncoder.encode(otp));
         companyEntity.setOtpExpiryTime(LocalDateTime.now().plusMinutes(2));
 
         companyEntity.setOtpAttempts(0);
         companyRepository.updateCompany(companyEntity);
         emailService.sendCompanyLoginOtpEmail(otp,companyEntity.getEmail());
+        return true;
+    }
+
+    @Override
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
+    public boolean verifyCompanyLoginOtp(String email, String enteredOtp) {
+
+        CompanyEntity companyEntity =
+                companyRepository.findByEmail(email.trim().toLowerCase());
+
+        if (companyEntity == null) {
+            throw new IllegalArgumentException("Company not found");
+        }
+
+        if (companyEntity.getOtp() == null) {
+            throw new IllegalArgumentException("Please request a new OTP");
+        }
+
+        if (companyEntity.getOtpExpiryTime() == null ||
+                LocalDateTime.now().isAfter(companyEntity.getOtpExpiryTime())) {
+
+            companyEntity.setOtp(null);
+            companyEntity.setOtpExpiryTime(null);
+
+            throw new IllegalArgumentException("OTP expired. Please resend OTP");
+        }
+
+        if (companyEntity.getOtpAttempts() == null) {
+            companyEntity.setOtpAttempts(0);
+        }
+
+        if (companyEntity.getOtpAttempts() >= 4) {
+            throw new IllegalArgumentException("Maximum attempts reached. Please request new OTP");
+        }
+
+        if (!passwordEncoder.matches(enteredOtp, companyEntity.getOtp())) {
+
+            int attempts = companyEntity.getOtpAttempts() + 1;
+            companyEntity.setOtpAttempts(attempts);
+
+            if (attempts >= 4) {
+                companyEntity.setOtp(null);
+                companyEntity.setOtpExpiryTime(null);
+                companyEntity.setOtpAttempts(0);
+
+                throw new IllegalArgumentException(
+                        "Maximum attempts reached. Please resend OTP");
+            }
+
+            throw new IllegalArgumentException(
+                    "Incorrect OTP. Attempts remaining: " + (4 - attempts));
+        }
+
+        companyEntity.setOtp(null);
+        companyEntity.setOtpExpiryTime(null);
+        companyEntity.setOtpAttempts(0);
+
         return true;
     }
 }
